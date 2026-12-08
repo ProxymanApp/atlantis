@@ -1,6 +1,7 @@
 import Foundation
 import ObjectiveC
 import XCTest
+import AtlantisTestSupport
 @testable import Atlantis
 
 // MARK: - Loaders
@@ -392,6 +393,32 @@ class URLSessionCaptureTests: XCTestCase {
         XCTAssertEqual(messages[3].dataValue, Data([0x01, 0x02, 0x03]))
         XCTAssertEqual(messages[5].stringValue, "\(URLSessionWebSocketTask.CloseCode.normalClosure.rawValue)")
         XCTAssertEqual(messages[5].dataValue, Data("bye".utf8))
+    }
+
+    /// Objective-C apps pass a block literal (a stack block) to receiveMessageWithCompletionHandler:, e.g. the Intercom SDK
+    func testWebSocketReceiveFromObjectiveC() async throws {
+        let url = server.webSocketURL("/objc?id=\(UUID().uuidString)")
+        let task = makeSession().webSocketTask(with: url)
+        task.resume()
+
+        let sent = (1...5).map { "message-\($0)" }
+        for message in sent {
+            try await task.send(.string(message))
+        }
+        let received: [Any] = try await withCheckedThrowingContinuation { continuation in
+            StackBlocks.receiveMessages(sent.count, task: task) { messages, error in
+                if let error = error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: messages)
+                }
+            }
+        }
+        XCTAssertEqual(received as? [String], sent)
+        task.cancel(with: .normalClosure, reason: nil)
+
+        let messages = await waitForStreamMessages(for: url) { $0.filter { $0.messageType == .receive }.count >= sent.count }
+        XCTAssertEqual(messages.filter { $0.messageType == .receive }.map(\.stringValue), sent)
     }
 
     func testWebSocketHandshakeFailureIsCaptured() async throws {

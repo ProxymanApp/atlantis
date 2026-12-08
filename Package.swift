@@ -25,9 +25,14 @@ let package = Package(
             path: "Sources",
             resources: [.copy("PrivacyInfo.xcprivacy")])
         ,
+        // Objective-C callers for the tests, e.g. passing a block literal (a stack block)
+        .target(
+            name: "AtlantisTestSupport",
+            path: "Tests/AtlantisTestSupport")
+        ,
         .testTarget(
             name: "AtlantisTests",
-            dependencies: ["Atlantis"],
+            dependencies: ["Atlantis", "AtlantisTestSupport"],
             path: "Tests/atlantisTests",
             resources: [.process("Resources/sse-server.js")])
     ],

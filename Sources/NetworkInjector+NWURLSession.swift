@@ -190,7 +190,8 @@ extension NetworkInjector {
         guard let handler = handler else {
             return nil
         }
-        let originalHandler = unsafeBitCast(handler, to: Handler.self)
+        // It can be a stack block, copy it to the heap (see AtlantisHelper.swizzleWebSocketReceiveMessage)
+        let originalHandler = unsafeBitCast(handler.copy() as AnyObject, to: Handler.self)
         let wrapperHandler: Handler = {[weak self, weak task] error in
             if let error = error, let task = task as? URLSessionTask {
                 self?.reportNetworkLoaderWebSocketHandshakeIfNeeded(task: task, error: error)
