@@ -45,7 +45,8 @@ class AtlantisHelper: NSObject {
         }
 
         // Here be dragons.
-        let originalHandler = unsafeBitCast(handler, to: WebSocketHandler.self)
+        // Copy the handler: it can be a stack block (a block literal from Objective-C), and retaining it doesn't move it to the heap.
+        let originalHandler = unsafeBitCast(handler.copy() as AnyObject, to: WebSocketHandler.self)
 
         let wrapperHandler: WebSocketHandler = { message, error in
             // If message is not NSURLSessionWebSocketMessage, pass it through (hopefully unchanged).
